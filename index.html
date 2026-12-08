@@ -1495,6 +1495,10 @@ function _dkEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</
 var _DK_LAM='[LAM]';
 function _dkLaLam(s){return !!s&&!normalizeTime((s.start||'')+'')&&String(s.offReason||'').indexOf(_DK_LAM)===0;}
 function _dkGhiChu(s){var t=String((s&&s.offReason)||'').trim();if(t.indexOf(_DK_LAM)===0)t=t.substring(_DK_LAM.length).trim();if(t==='OFF'||t==='undefined'||t==='null')t='';return t;}
+// Giờ TỰ KHOÁ của bộ phận (chủ đặt trong "Quy tắc đăng ký"): c.han = 'YYYY-MM-DDTHH:mm' theo giờ máy. Từ giờ đó cổng chặn gửi / sửa.
+function _dkHanDate(c){var m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String((c&&c.han)||''));return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]):null;}
+function _dkHanTxt(c){var h=_dkHanDate(c);return h?String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0')+' '+dayNames[h.getDay()]+' '+String(h.getDate()).padStart(2,'0')+'/'+String(h.getMonth()+1).padStart(2,'0'):'';}
+function _dkHetHan(){var c=(_dk.cfg&&_dk.D)?_dk.cfg[_dk.D]:null,h=_dkHanDate(c);return !!h&&new Date()>=h;}
 function _dkGoiYGhiChu(off,lydo){return off?(lydo?'Lý do nghỉ (bắt buộc) 請假原因（必填）':'Lý do nghỉ (nếu cần) 請假原因（選填）'):'Ghi chú (nếu cần), VD: chỉ làm được buổi tối 備註（選填）';}
 // Đọc quy tắc: sai khuôn / phiên bản lạ / thiếu phần / giờ không hợp lệ -> null (= dùng mẫu cũ)
 function _dkDoc(s){
@@ -1575,8 +1579,9 @@ function _dkThanhBoPhan(){
   bar.innerHTML=h;
   var c=_dk.cfg[_dk.D],n=c&&c.note?String(c.note):'',g='';
   if(n)g+='<div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:8px 10px;font-size:13px;color:#5d4037;margin-bottom:8px"><i class="fas fa-bullhorn"></i> '+_dkEsc(n)+'</div>';
+  if(c&&c.on&&_dkHanDate(c)&&!_dkHetHan())g+='<div id="dkHan" style="background:#fff3e0;border:1px solid #ffb74d;border-radius:8px;padding:8px 10px;font-size:13px;color:#e65100;margin-bottom:8px;font-weight:600"><i class="fas fa-clock"></i> Hạn đăng ký: trước '+_dkHanTxt(c)+' — sau giờ này hệ thống tự khóa, không gửi / sửa được nữa. 登記截止：'+_dkHanTxt(c)+'，之後自動鎖定</div>';
   if(c&&c.on&&c.kieu==='nghi')g+='<div id="dkLuat" style="font-size:13px;color:#2e7d32;background:#f1f8e9;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.5"><i class="fas fa-info-circle"></i> Chỉ cần đánh dấu những ngày NGHỈ. Các ngày còn lại tính là đi làm, quản lý sẽ xếp ca. Có gì cần nói thì ghi vào ô ghi chú. 只需勾選休假日，其餘日子視為上班，由主管排班；如有需要請填寫備註'+(_dk.depts.length>1?' · Mỗi ngày chỉ làm ở một bộ phận 每天只能在一個部門上班':'')+'</div>';
-  else if(c&&c.on)g+='<div id="dkLuat" style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5"><i class="fas fa-info-circle"></i> '+(c.multi?'Mỗi ngày có thể chọn nhiều ca (không trùng giờ) 每天可選多班（時間不可重疊）':'Mỗi ngày chọn 1 ca 每天選一班')+' · Ngày không đi làm chọn OFF 不上班請選 OFF'+(_dk.depts.length>1?' · Mỗi ngày chỉ làm ở một bộ phận 每天只能在一個部門上班':'')+'</div>';
+  else if(c&&c.on)g+='<div id="dkLuat" style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5"><i class="fas fa-info-circle"></i> '+(c.multi?'Mỗi ngày có thể chọn nhiều ca; chọn 2 ca nối nhau (VD 09-14 + 13-18) là làm liền 9h–18h 每天可選多班，相連的班視為連續上班':'Mỗi ngày chọn 1 ca 每天選一班')+' · Ngày không đi làm chọn OFF 不上班請選 OFF'+(_dk.depts.length>1?' · Mỗi ngày chỉ làm ở một bộ phận 每天只能在一個部門上班':'')+'</div>';
   note.innerHTML=g;
 }
 function _dkAn(){   // đưa vùng đăng ký về trạng thái "đang tải"
@@ -1635,7 +1640,7 @@ function _dkChon(D){
       // những ngày đã đăng ký LÀM ở bộ phận kia (mỗi ngày chỉ làm một bộ phận)
       var kia=(kiaR&&kiaR.success&&kiaR.shifts&&kiaR.shifts.length)?kiaR.shifts:((kiaCuR&&kiaCuR.success&&kiaCuR.shifts)?kiaCuR.shifts:[]);
       kia.forEach(function(s){_dk.kia[normalizeDate(s.date)]=(normalizeTime(s.start||'')||_dkLaLam(s))?1:0;});      // dòng sau thắng
-      if(lockR&&lockR.success&&lockR.locked){_lastRegExistingData=data;showRegLocked();return;}
+      if((lockR&&lockR.success&&lockR.locked)||_dkHetHan()){_lastRegExistingData=data;showRegLocked();return;}
       renderRegisterForm(data);
     }catch(e){console.warn('dang ky ca:',e);_dkBao('fa-exclamation-triangle','Chưa mở được mẫu đăng ký 無法開啟登記表','Tải lại trang rồi thử lại; nếu vẫn lỗi hãy báo quản lý. 請重新整理後再試');}
   }
@@ -1656,7 +1661,8 @@ function showRegLocked(){
   document.getElementById('regSubmitArea').style.display='none';
   document.getElementById('regSummary').style.display='none';
   document.getElementById('regDoneStatus').style.display='block';
-  document.getElementById('regDoneStatus').innerHTML='<div class="reg-status" style="background:#fff3e0"><i class="fas fa-lock" style="color:#e65100"></i><div class="msg" style="color:#e65100">Đăng ký đã bị khóa 登記已鎖定</div><div class="sub">Quản lý đã khóa đăng ký ca của '+_DK_TEN[_dk.D]+'. Liên hệ quản lý nếu cần thay đổi. 主管已鎖定登記，如需更改請聯絡主管</div></div>';
+  var het=_dkHetHan();
+  document.getElementById('regDoneStatus').innerHTML='<div class="reg-status" style="background:#fff3e0"><i class="fas fa-lock" style="color:#e65100"></i><div class="msg" style="color:#e65100">'+(het?'Đã hết hạn đăng ký 登記已截止':'Đăng ký đã bị khóa 登記已鎖定')+'</div><div class="sub">'+(het?'Hạn đăng ký ca của '+_DK_TEN[_dk.D]+' là '+_dkHanTxt(_dk.cfg[_dk.D])+'. Liên hệ quản lý nếu cần thay đổi. 登記已截止，如需更改請聯絡主管':'Quản lý đã khóa đăng ký ca của '+_DK_TEN[_dk.D]+'. Liên hệ quản lý nếu cần thay đổi. 主管已鎖定登記，如需更改請聯絡主管')+'</div></div>';
   var d=_lastRegExistingData;
   if(d&&d.shifts&&d.shifts.length)showRegSummary(d,false);        // vẫn cho xem lại những gì đã đăng ký
 }
@@ -1801,7 +1807,7 @@ function _dkOnKhac(cb){
 }
 // Gom mẫu -> {shifts, errs, bad}. Thứ tự đoạn = thứ tự ca trong danh sách rồi tới "Thời gian khác" (để lần sau nhận lại đúng ca).
 function _dkGom(danhDau){
-  var cards=document.querySelectorAll('#registerContent .reg-card'),shifts=[],loi={chon:[],lydo:[],gio:[],chong:[],kia:[]},bad=[];
+  var cards=document.querySelectorAll('#registerContent .reg-card'),shifts=[],loi={chon:[],lydo:[],gio:[],kia:[]},bad=[];
   var K=_dk.depts.length>1?(_dk.depts[0]===_dk.D?_dk.depts[1]:_dk.depts[0]):'';
   cards.forEach(function(card){
     var dateStr=card.getAttribute('data-date'),ten=_dkNgayTxt(dateStr),kia=card.getAttribute('data-kia')==='1',hong=false;
@@ -1832,8 +1838,7 @@ function _dkGom(danhDau){
       else{
         if(kia){loi.kia.push(ten);hong=true;}
         if(segs.some(function(x){return !(x.s<x.e);})){loi.gio.push(ten);hong=true;}
-        var sorted=segs.slice().sort(function(a,b){return a.s<b.s?-1:(a.s>b.s?1:0);});
-        for(var i=1;i<sorted.length;i++){if(sorted[i].s<sorted[i-1].e){loi.chong.push(ten);hong=true;break;}}
+        // 08/12: ca gối giờ nhau (VD 09-14 + 13-18) được phép — danh mục ca Phục vụ cố ý gối 1 tiếng để giao ca; trang quản lý gộp thành giờ liền khi chuyển sang lịch
         shifts.push({date:dateStr,start:segs.map(function(x){return x.s;}).join(','),end:segs.map(function(x){return x.e;}).join(','),offReason:''});
       }
     }
@@ -1845,11 +1850,11 @@ function _dkGom(danhDau){
   if(loi.lydo.length)errs.push('Ghi lý do nghỉ 請填請假原因: '+loi.lydo.join(', '));
   if(loi.kia.length)errs.push('Mỗi ngày chỉ làm một bộ phận 每天只能在一個部門 — '+loi.kia.join(', ')+' đã đăng ký làm ở '+(K?_DK_TEN[K]:'bộ phận kia')+': chọn OFF ở đây 請在此選 OFF');
   if(loi.gio.length)errs.push('Giờ bắt đầu phải trước giờ kết thúc 開始須早於結束: '+loi.gio.join(', '));
-  if(loi.chong.length)errs.push('Các ca bị chồng giờ 班次時間重疊: '+loi.chong.join(', '));
   return {shifts:shifts,errs:errs,bad:bad};
 }
 function submitRegistration(){
   if(!_dk.cfg)return _dk0_submitRegistration();
+  if(_dkHetHan()){showToast('Đã hết hạn đăng ký 登記已截止 ('+_dkHanTxt(_dk.cfg[_dk.D])+')');showRegLocked();return;}
   if(!API_URL){showToast('Chưa cấu hình API');return;}
   var g=_dkGom(true);
   if(g.errs.length){
@@ -1904,6 +1909,7 @@ function buildSummaryHtml(shifts,showEditBtn){
 }
 function _doOpenEditReg(){
   if(!_dk.cfg)return _dk0_doOpenEditReg();
+  if(_dkHetHan()){showToast('Đã hết hạn đăng ký 登記已截止');showRegLocked();return;}
   document.getElementById('regSummary').style.display='none';
   document.getElementById('regDoneStatus').style.display='none';
   document.getElementById('regEditInfo').innerHTML='<div class="reg-edit-info" style="background:#fff3e0;color:#e65100"><i class="fas fa-edit"></i> Đang chỉnh sửa đăng ký 修改登記中</div>';
