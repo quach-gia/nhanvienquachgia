@@ -1489,6 +1489,15 @@ function loadPayroll(){
 // Có quy tắc: mỗi bộ phận một mẫu (kỳ, khoá '<từ>_<đến>~B' / '~P', danh sách ca, 1 hay nhiều ca/ngày, "Thời gian khác", lý do nghỉ);
 // người đăng ký ở 2 bộ phận có nút chọn, mỗi ngày chỉ đăng ký LÀM ở một bộ phận.
 var _dk={cfg:null,D:'',depts:[],home:'',gen:0,retried:false,tuCu:false,kia:{}};
+// 10/12/2026 — GIỜ ĐĂNG KÝ BỊ LỆCH 26 PHÚT: máy chủ đọc lại giờ 1 đoạn sớm 26 phút ("17:00" -> "16:34", "18:30" -> "18:04"); giờ nhiều đoạn không lệch.
+// Ô chọn giờ chỉ có phút 00/30, giờ bị lệch luôn có phút chia 15 dư 4 -> trả lại giờ thật ngay khi đọc (cả mẫu mới lẫn mẫu cũ _dk0_*),
+// để nhân viên thấy đúng ca đã chọn và khi sửa thì gửi lại giờ thật (không lệch dồn thành "16:08").
+function _dkGioThat(v){var m=/^\s*(\d{1,2}):(\d{2})\s*$/.exec(v==null?'':String(v));if(!m||(+m[2])%15!==4)return v;var t=((+m[1])*60+(+m[2])+26)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+var _dk0_apiCall=apiCall;
+apiCall=function(params,callback){
+  if(!params||params.action!=='getMyRegistration')return _dk0_apiCall(params,callback);
+  return _dk0_apiCall(params,function(r){if(r&&r.success)(r.shifts||[]).forEach(function(s){if(s&&typeof s==='object'){s.start=_dkGioThat(s.start);s.end=_dkGioThat(s.end);}});callback(r);});
+};
 var _DK_TEN={B:'Bếp 廚房',P:'Phục vụ 服務'},_DK_TEN1={B:'Bếp',P:'Phục vụ'};
 function _dkEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // Kiểu "chỉ chọn ngày nghỉ" (kieu:'nghi'): ngày ĐI LÀM gửi lên là dòng KHÔNG giờ, lý do = '[LAM]' (+ ghi chú); quản lý tự xếp ca
